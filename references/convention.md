@@ -51,7 +51,7 @@ Use exactly one `ui.contract` clause:
 ```yaml
 ---
 schema: relocke.ui/1
-spec-version: 1.0.4
+spec-version: 1.1.0
 contract-version: 1.0.0
 types: token,payments
 title: Example token
@@ -256,3 +256,5 @@ https://relocke.io/accounts/<chain-slug>/<account>/smart-contract
 ```
 
 Confirm the title, types, overview, actions, tables, icon, token association, versions, source context, optional verified project context, external triggers, and side-effect descriptions match the deployed contract.
+
+For token issuers, parse the [multi-token issuer catalog](token-contract.md#multi-token-issuer-catalog) to resolve each symbol, precision, public or internal status, issuer-declared type, and optional artwork. Verify exchange eligibility against the deployed interface and symbol-scoped statistics.

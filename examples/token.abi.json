@@ -118,9 +118,11 @@
     }
   ],
   "ricardian_clauses": [
+    {"id": "ui.token.USD.icon", "body": "---\nschema: relocke.ui/1\n---\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"7\" fill=\"#254851\"/></svg>"},
+    {"id": "ui.tokens", "body": "{\"schema\":\"relocke.tokens/1\",\"primary\":\"EXAMPLE\",\"tokens\":[{\"symbol\":\"EXAMPLE\",\"precision\":4,\"type\":\"utility\",\"visibility\":\"public\"},{\"symbol\":\"USD\",\"precision\":8,\"type\":\"stablecoin\",\"visibility\":\"public\"},{\"symbol\":\"CREDIT\",\"precision\":0,\"type\":\"other\",\"visibility\":\"internal\"}]}"},
     {
       "id": "ui.contract",
-      "body": "---\nschema: relocke.ui/1\nspec-version: 1.0.4\ncontract-version: 1.0.0\ntypes: token,payments\ntitle: Example token\nrepository: https://github.com/example/example-token\nrevision: 0123456789abcdef0123456789abcdef01234567\n---\nIssues and manages the EXAMPLE fungible token. The standard actions control token definition, supply, balances, transfers, and optional zero-balance rows. This example is documentation, not audited production code."
+      "body": "---\nschema: relocke.ui/1\nspec-version: 1.1.0\ncontract-version: 1.0.0\ntypes: token,payments\ntitle: Example token\nrepository: https://github.com/example/example-token\nrevision: 0123456789abcdef0123456789abcdef01234567\n---\nIssues and manages the EXAMPLE fungible token. The standard actions control token definition, supply, balances, transfers, and optional zero-balance rows. This example is documentation, not audited production code."
     },
     {
       "id": "ui.contract.icon",

@@ -47,6 +47,73 @@ function isPublicGithubRepository(value) {
   }
 }
 
+const assetTypes = new Set(["cryptocurrency", "fiat", "stablecoin", "wrapped", "utility", "other"]);
+const tokenInterface = {
+  actions: {
+    create: "issuer:name maximum_supply:asset",
+    issue: "to:name quantity:asset memo:string",
+    retire: "quantity:asset memo:string",
+    transfer: "from:name to:name quantity:asset memo:string",
+    open: "owner:name symbol:symbol ram_payer:name",
+    close: "owner:name symbol:symbol",
+  },
+  tables: { accounts: "balance:asset", stat: "supply:asset max_supply:asset issuer:name" },
+};
+
+function tokenInterfaceIssue(abi) {
+  for (const [group, layouts] of Object.entries(tokenInterface)) {
+    for (const [name, layout] of Object.entries(layouts)) {
+      const entry = abi?.[group]?.find(item => item.name === name);
+      const struct = entry && abi.structs?.find(item => item.name === entry.type);
+      if (!struct || struct.base || struct.fields?.map(field => field.name + ":" + field.type).join(" ") !== layout)
+        return "Expected " + name + "(" + layout + ").";
+    }
+  }
+  return null;
+}
+
+function readTokenCatalog(abi) {
+  const clauses = abi?.ricardian_clauses ?? [];
+  const catalogs = clauses.filter(clause => clause.id === "ui.tokens");
+  const invalid = issue => ({ primary: null, tokens: [], issue });
+  if (catalogs.length !== 1) return invalid(catalogs.length ? "Duplicate ui.tokens clauses." : "Missing ui.tokens clause.");
+  const overviews = clauses.filter(clause => clause.id === "ui.contract");
+  const header = overviews[0]?.body?.trim().match(/^---\r?\n([\s\S]*?)\r?\n---(?:\s|$)/u)?.[1]?.replaceAll("\r", "");
+  if (!/^schema:[ \t]*["']?relocke\.ui\/1["']?[ \t]*$/mu.test(header ?? "") ||
+      !/^spec-version:[ \t]*["']?1\.[1-9]\d*\.(?:0|[1-9]\d*)["']?[ \t]*$/mu.test(header ?? ""))
+    return invalid("Declare schema relocke.ui/1 and Agentic ABI 1.1 or later in ui.contract.");
+  const types = header?.match(/^types:[ \t]*(.+)$/mu)?.[1].trim().replace(/^["']|["']$/gu, "").split(",").map(type => type.trim());
+  if (overviews.length !== 1 || !types?.includes("token")) return invalid("Declare token in ui.contract types.");
+  let catalog;
+  try { catalog = JSON.parse(catalogs[0].body); }
+  catch { return invalid("ui.tokens must contain a JSON object."); }
+  if (catalog?.schema !== "relocke.tokens/1" || !Array.isArray(catalog.tokens) || !catalog.tokens.length)
+    return invalid("Expected relocke.tokens/1 and a nonempty tokens array.");
+  const tokens = [];
+  const symbols = new Set();
+  for (const entry of catalog.tokens) {
+    if (typeof entry?.symbol !== "string" || !symbolCode.test(entry.symbol) || symbols.has(entry.symbol))
+      return invalid("Every token needs a unique uppercase symbol of 1–7 letters.");
+    const { symbol, precision, type, visibility } = entry;
+    if (!Number.isInteger(precision) || precision < 0 || precision > 18) return invalid("Invalid precision for " + symbol + ".");
+    if (!assetTypes.has(type)) return invalid("Unknown token type for " + symbol + ".");
+    if (!["public", "internal"].includes(visibility)) return invalid("Invalid visibility for " + symbol + ".");
+    symbols.add(symbol);
+    const iconId = "ui.token." + symbol + ".icon";
+    const icons = clauses.filter(clause => clause.id === iconId);
+    if (icons.length > 1) return invalid("Duplicate " + iconId + " clauses.");
+    tokens.push({ symbol, precision, type, visibility, iconId: icons.length ? iconId : null });
+  }
+  for (const clause of clauses) {
+    if (clause.id?.startsWith("ui.token.") && clause.id.endsWith(".icon") &&
+        !tokens.some(token => token.iconId === clause.id)) return invalid("Orphan token icon: " + clause.id + ".");
+  }
+  if (Object.hasOwn(catalog, "primary") && !tokens.some(token => token.symbol === catalog.primary && token.visibility === "public"))
+    return invalid("The primary symbol must be a public catalog entry.");
+  return { primary: catalog.primary ?? null, tokens, issue: null };
+}
+
+
 async function main() {
   const [file, contextFile] = process.argv.slice(2);
   if (!file) {
@@ -103,6 +170,14 @@ async function main() {
     requiredTokenActions.some((name) => actions.has(name)) ||
     requiredTokenTables.some((name) => tables.has(name));
 
+  // Legacy 1.0 issuers can still validate with their original metadata.
+  const [major, minor] = (overviewMetadata["spec-version"] ?? "").split(".").map(Number);
+  if (ids.has("ui.tokens") || (hasTokenSurface && (major > 1 || major === 1 && minor >= 1))) {
+    const catalog = readTokenCatalog(abi);
+    if (catalog.issue) fail(errors, catalog.issue);
+    const issue = tokenInterfaceIssue(abi);
+    if (issue) fail(errors, issue);
+  }
   if (hasTokenSurface) {
     if (!types.has("token")) fail(errors, "ui.contract types must include token for a token surface");
     for (const name of requiredTokenActions) {
@@ -122,10 +197,11 @@ async function main() {
 
   const iconClauses = clauses.filter((clause) => clause.id === "ui.contract.icon");
   if (iconClauses.length > 1) fail(errors, "at most one ui.contract.icon clause is allowed");
-  const icon = iconClauses[0];
-  if (icon) {
+  for (const icon of [...iconClauses, ...clauses.filter(c => /^ui\.token\.[A-Z]{1,7}\.icon$/.test(c.id))]) {
     const metadata = frontmatter(icon.body);
     if (metadata.schema !== "relocke.ui/1") fail(errors, "ui.contract.icon schema must be relocke.ui/1");
+    if (icon.id !== "ui.contract.icon" && metadata["symbol-code"] && metadata["symbol-code"] !== icon.id.split(".")[2])
+      fail(errors, icon.id + " symbol-code differs from its clause ID");
     if (metadata["symbol-code"] && !symbolCode.test(metadata["symbol-code"])) {
       fail(errors, "ui.contract.icon symbol-code must contain 1–7 uppercase ASCII letters");
     }

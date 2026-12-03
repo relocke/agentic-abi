@@ -133,3 +133,25 @@ Verify:
 - action/table/external-trigger rendering;
 - side-effect and failure descriptions; and
 - the ReLocke route for the exact chain/account.
+
+## Multi-token issuer catalog
+
+A contract with `types: token` can issue several independent assets. Agentic ABI 1.1 token issuers publish exactly one `ui.tokens` Ricardian clause. Its body is a JSON object. The overview and contract icon identify the issuer brand. The optional `primary` names its public display token. Other public tokens can trade independently.
+
+```json
+{
+  "schema": "relocke.tokens/1",
+  "primary": "EXAMPLE",
+  "tokens": [
+    {"symbol": "EXAMPLE", "precision": 4, "type": "utility", "visibility": "public"},
+    {"symbol": "USD", "precision": 8, "type": "stablecoin", "visibility": "public"},
+    {"symbol": "CREDIT", "precision": 0, "type": "other", "visibility": "internal"}
+  ]
+}
+```
+
+List each unique symbol once (1–7 uppercase ASCII letters) with integer precision 0–18. Allowed types are `cryptocurrency`, `fiat`, `stablecoin`, `wrapped`, `utility`, and `other`. The issuer declares this classification. A peg or redemption promise needs separate evidence. An internal entry describes accounting units and is ineligible for exchange listing.
+
+Use an optional exact `ui.token.<SYMBOL>.icon` clause for each symbol’s static SVG, with the same schema, size and safety rules as `ui.contract.icon`. Any explicit `symbol-code` must match its clause ID. A symbol-less issuer icon may represent the brand. An icon bound to another symbol cannot represent this token.
+
+For exchange admission, verify the six standard token actions and the `accounts` and `stat` layouts. Read the symbol-scoped `stat` row from the exact chain and contract. Check the symbol and precision on both supply fields, a valid issuer, and `0 ≤ supply ≤ max_supply` with a positive maximum. Matching these checks establishes interface and state compatibility. To verify actual behavior, exercise issuance, transfers, balance conservation, notifications and rejected operations on a test deployment of the same code. A catalog never creates a pool or proves liquidity.
