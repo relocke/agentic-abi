@@ -191,3 +191,5 @@ The issuer is <issuer>. Add a safe token icon, verified source repository,
 complete side-effect documentation, and contract version 1.0.0. Produce the
 source, ABI, build and permission plan, but do not deploy.
 ```
+
+For token issuers, parse the [multi-token issuer catalog](references/token-contract.md#multi-token-issuer-catalog) to resolve each symbol, precision, public or internal status, issuer-declared type, and optional artwork. Verify exchange eligibility against the deployed interface and symbol-scoped statistics.
